@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>먹이그물 생태계 시뮬레이션</title>
+<style>
+    body {
+        font-family: 'Malgun Gothic', sans-serif;
+        background: linear-gradient(180deg, #87CEEB 0%, #98D98E 40%, #6B8E4E 100%);
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+    }
+    h1 {
+        color: #2d3748;
+        text-shadow: 1px 1px 2px rgba(255,255,255,0.5);
+    }
+    .container {
+        display: flex;
+        gap: 20px;
+        width: 100%;
+        max-width: 1600px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    .controls {
+        background: rgba(255,255,255,0.9);
+        padding: 20px;
+        border-radius: 12px;
+        min-width: 300px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        height: fit-content;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+    .sim-area {
+        background: linear-gradient(180deg, #87CEEB 0%, #B4E7A4 30%, #7CB869 100%);
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        position: relative;
+        overflow: hidden;
+        border: 3px solid #5a7a4a;
+    }
+    #simCanvas {
+        display: block;
+        cursor: crosshair;
+    }
+    .input-group {
+        margin-bottom: 12px;
+    }
+    label {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 12px;
+        font-weight: bold;
+    }
+    .grass-label { color: #16a34a; }
+    .berry-label { color: #be185d; }
+    .insect-label { color: #ca8a04; }
+    .rabbit-label { color: #2563eb; }
+    .fox-label { color: #dc2626; }
+    .eagle-label { color: #7c3aed; }
+    input[type="number"] {
+        width: 85%;
+        padding: 6px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+    }
+    input[type="range"] {
+        width: 100%;
+    }
+    .range-value {
+        float: right;
+        font-size: 11px;
+        color: #666;
+        font-weight: normal;
+    }
+    button {
+        width: 100%;
+        padding: 12px;
+        margin-top: 8px;
+        border: none;
+        border-radius: 8px;
+        font-size: 15px;
+        cursor: pointer;
+        transition: 0.2s;
+        font-weight: bold;
+    }
+    #startBtn {
+        background: #16a34a;
+        color: #fff;
+    }
+    #startBtn:hover { background: #15803d; }
+    #resetBtn {
+        background: #64748b;
+        color: #fff;
+    }
+    #resetBtn:hover { background: #475569; }
+    .info-box {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-top: 15px;
+        padding: 12px;
+        background: #f1f5f9;
+        border-radius: 8px;
+    }
+    .info-item { text-align: center; }
+    .info-value {
+        font-size: 18px;
+        font-weight: bold;
+    }
+    .info-label {
+        font-size: 10px;
+        color: #666;
+    }
+    hr {
+        border-color: #ddd;
+        margin: 14px 0;
+    }
+    .param-title {
+        font-size: 11px;
+        color: #888;
+        margin-bottom: 8px;
+        text-transform: uppercase;
+        font-weight: bold;
+    }
+    .section-title {
+        font-size: 12px;
+        font-weight: bold;
+        margin: 10px 0 8px 0;
+        padding: 6px;
+        border-radius: 6px;
+        text-align: center;
+    }
+    .section-rabbit { color: #2563eb; background: #eff6ff; }
+    .section-fox { color: #dc2626; background: #fef2f2; }
+    .section-eagle { color: #7c3aed; background: #f5f3ff; }
+    .section-age { color: #92400e; background: #fffbeb; }
+    .legend-emoji {
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+        padding: 8px;
+        background: rgba(255,255,255,0.85);
+        font-size: 12px;
+        font-weight: bold;
+        flex-wrap: wrap;
+    }
+    .status-msg {
+        text-align: center;
+        padding: 8px;
+        font-size: 12px;
+        color: #dc2626;
+        font-weight: bold;
+        min-height: 20px;
+    }
+    .preset-buttons {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+    .preset-btn {
+        flex: 1;
+        padding: 7px 3px;
+        font-size: 10px;
+        background: #e0e7ff;
+        color: #3730a3;
+    }
+    .preset-btn:hover { background: #c7d2fe; }
+    .warning-box {
+        background: #fffbeb;
+        border: 1px solid #fbbf24;
+        border-radius: 6px;
+        padding: 8px;
+        font-size: 10px;
+        color: #92400e;
+        margin-top: 8px;
+    }
+    .fps-counter {
+        position: absolute;
+        top: 5px;
+        left: 5px;
+        background: rgba(0,0,0,0.5);
+        color: #0f0;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-family: monospace;
+    }
+    .web-diagram {
+        background: rgba(255,255,255,0.9);
+        padding: 15px;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        font-size: 12px;
+        max-width: 280px;
+    }
+    .web-title {
+        font-weight: bold;
+        text-align: center;
+        margin-bottom: 10px;
+        font-size: 14px;
+    }
+    .web-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 6px;
+        padding: 4px;
+        background: #f8fafc;
+        border-radius: 4px;
+    }
+    .arrow { color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<h1>🕸️ 먹이그물 생태계 시뮬레이션 🦅</h1>
+
+<div class="container">
+    <div class="controls">
+        <h3 style="margin-top:0;">초기 개체수 설정</h3>
+        <div class="input-group">
+            <label class="grass-label">🌱 풀 (생산자)</label>
+            <input type="number" id="grass" value="120" min="1" max="500">
+        </div>
+        <div class="input-group">
+            <label class="berry-label">🍓 열매 (생산자)</label>
+            <input type="number" id="berry" value="60" min="1" max="500">
+        </div>
+        <div class="input-group">
+            <label class="insect-label">🐛 곤충 (1차 소비자)</label>
+            <input type="number" id="insect" value="30" min="1" max="300">
+        </div>
+        <div class="input-group">
+            <label class="rabbit-label">🐇 토끼 (1차 소비자)</label>
+            <input type="number" id="primary" value="35" min="1" max="300">
+        </div>
+        <div class="input-group">
+            <label class="fox-label">🦊 여우 (2차 소비자)</label>
+            <input type="number" id="secondary" value="10" min="1" max="200">
+        </div>
+        <div class="input-group">
+            <label class="eagle-label">🦅 매 (3차 소비자)</label>
+            <input type="number" id="tertiary" value="4" min="1" max="100">
+        </div>
+
+        <div class="warning-box">
+            ⚡ 개체수 합계가 400+ 이면 느려질 수 있어요.
+        </div>
+
+        <hr>
+        <p class="param-title">생산자 번식 속도</p>
+        <div class="input-group">
+            <label>풀 번식 속도 <span class="range-value" id="grassGrowthVal">5</span></label>
+            <input type="range" id="grassGrowth" min="1" max="10" step="1" value="5">
+        </div>
+        <div class="input-group">
+            <label>열매 번식 속도 <span class="range-value" id="berryGrowthVal">4</span></label>
+            <input type="range" id="berryGrowth" min="1" max="10" step="1" value="4">
+        </div>
+
+        <div class="section-title" style="color:#ca8a04; background:#fefce8;">🐛 곤충 설정</div>
+        <div class="input-group">
+            <label>곤충 번식력 <span class="range-value" id="reproInsectVal">6</span></label>
+            <input type="range" id="reproInsect" min="1" max="10" step="1" value="6">
+        </div>
+
+        <div class="section-title section-rabbit">🐇 토끼 설정</div>
+        <div class="input-group">
+            <label>번식력 <span class="range-value" id="repro1Val">5</span></label>
+            <input type="range" id="repro1" min="1" max="10" step="1" value="5">
+        </div>
+        <div class="input-group">
+            <label>도망 효율 <span class="range-value" id="escapeVal">50%</span></label>
+            <input type="range" id="escapeChance" min="0" max="90" step="10" value="50">
+        </div>
+
+        <div class="section-title section-fox">🦊 여우 설정</div>
+        <div class="input-group">
+            <label>번식력 <span class="range-value" id="repro2Val">3</span></label>
+            <input type="range" id="repro2" min="1" max="10" step="1" value="3">
+        </div>
+        <div class="input-group">
+            <label>토끼 사냥 확률 <span class="range-value" id="foxHuntRabbitVal">25%</span></label>
+            <input type="range" id="foxHuntRabbit" min="5" max="100" step="5" value="25">
+        </div>
+        <div class="input-group">
+            <label>곤충 사냥 확률 <span class="range-value" id="foxHuntInsectVal">40%</span></label>
+            <input type="range" id="foxHuntInsect" min="5" max="100" step="5" value="40">
+        </div>
+
+        <div class="section-title section-eagle">🦅 매 설정 (신규!)</div>
+        <div class="input-group">
+            <label>번식력 <span class="range-value" id="repro3Val">2</span></label>
+            <input type="range" id="repro3" min="1" max="10" step="1" value="2">
+        </div>
+        <div class="input-group">
+            <label>여우 사냥 확률 <span class="range-value" id="eagleHuntFoxVal">20%</span></label>
+            <input type="range" id="eagleHuntFox" min="5" max="100" step="5" value="20">
+        </div>
+        <div class="input-group">
+            <label>토끼 사냥 확률 <span class="range-value" id="eagleHuntRabbitVal">35%</span></label>
+            <input type="range" id="eagleHuntRabbit" min="5" max="100" step="5" value="35">
+        </div>
+        <div class="input-group">
+            <label>감지 범위 <span class="range-value" id="eagleRangeVal">45</span></label>
+            <input type="range" id="eagleRange" min="20" max="80" step="5" value="45">
+        </div>
+
+        <div class="section-title section-age">⏳ 수명 설정</div>
+        <div class="input-group">
+            <label>🐛 곤충 수명 <span class="range-value" id="insectLifespanVal">400</span></label>
+            <input type="range" id="insectLifespan" min="100" max="2000" step="100" value="400">
+        </div>
+        <div class="input-group">
+            <label>🐇 토끼 수명 <span class="range-value" id="rabbitLifespanVal">2000</span></label>
+            <input type="range" id="rabbitLifespan" min="200" max="5000" step="100" value="2000">
+        </div>
+        <div class="input-group">
+            <label>🦊 여우 수명 <span class="range-value" id="foxLifespanVal">3000</span></label>
+            <input type="range" id="foxLifespan" min="200" max="6000" step="100" value="3000">
+        </div>
+        <div class="input-group">
+            <label>🦅 매 수명 <span class="range-value" id="eagleLifespanVal">4000</span></label>
+            <input type="range" id="eagleLifespan" min="200" max="7000" step="100" value="4000">
+        </div>
+
+        <div class="input-group">
+            <label>시뮬레이션 속도 <span class="range-value" id="speedVal">5</span></label>
+            <input type="range" id="speed" min="1" max="10" step="1" value="5">
+        </div>
+
+        <p class="param-title">빠른 설정</p>
+        <div class="preset-buttons">
+            <button class="preset-btn" onclick="applyPreset('stable')">⚖️ 안정형</button>
+            <button class="preset-btn" onclick="applyPreset('eagleDominant')">🦅 매 우세</button>
+            <button class="preset-btn" onclick="applyPreset('competition')">⚔️ 경쟁형</button>
+        </div>
+
+        <button id="startBtn">▶ 시작</button>
+        <button id="resetBtn">⟲ 초기화</button>
+
+        <div class="info-box">
+            <div class="info-item">
+                <div class="info-value grass-label" id="curGrass">120</div>
+                <div class="info-label">🌱 풀</div>
+            </div>
+            <div class="info-item">
+                <div class="info-value berry-label" id="curBerry">60</div>
+                <div class="info-label">🍓 열매</div>
+            </div>
+            <div class="info-item">
+                <div class="info-value insect-label" id="curInsect">30</div>
+                <div class="info-label">🐛 곤충</div>
+            </div>
+            <div class="info-item">
+                <div class="info-value rabbit-label" id="curPrimary">35</div>
+                <div class="info-label">🐇 토끼</div>
+            </div>
+            <div class="info-item">
+                <div class="info-value fox-label" id="curSecondary">10</div>
+                <div class="info-label">🦊 여우</div>
+            </div>
+            <div class="info-item">
+                <div class="info-value eagle-label" id="curTertiary">4</div>
+                <div class="info-label">🦅 매</div>
+            </div>
+        </div>
+
+        <div class="status-msg" id="statusMsg"></div>
+    </div>
+
+    <div class="sim-area">
+        <div class="legend-emoji">
+            <span>🌱풀</span><span>🍓열매</span><span>🐛곤충</span>
+            <span>🐇토끼</span><span>🦊여우</span><span>🦅매</span>
+            <span style="opacity:0.5;">(반투명=노년)</span>
+        </div>
+        <div style="position:relative;">
+            <canvas id="simCanvas" width="900" height="600"></canvas>
+            <div class="fps-counter" id="fpsCounter">FPS: 60</div>
+        </div>
+    </div>
+
+    <div class="web-diagram">
+        <div class="web-title">🕸️ 먹이그물 구조도</div>
+        <div class="web-line">🌱🍓 <span class="arrow">→</span> 🐛</div>
+        <div class="web-line">🌱 <span class="arrow">→</span> 🐇</div>
+        <div class="web-line">🐛 <span class="arrow">→</span> 🦊</div>
+        <div class="web-line">🐇 <span class="arrow">→</span> 🦊</div>
+        <div class="web-line">🦊 <span class="arrow">→</span> 🦅</div>
+        <div class="web-line">🐇 <span class="arrow">→</span> 🦅</div>
+        <hr style="margin:10px 0;">
+        <p style="font-size:11px; color:#666; line-height:1.5;">
+        💡 <b>먹이사슬과 다른 점:</b><br>
+        매는 여우뿐 아니라 <b>토끼도 직접 사냥</b>합니다.
+        여우와 매는 토끼를 두고 <b>경쟁 관계</b>에 있어요!
+        </p>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+
+let isRunning = false;
+let animationId = null;
+let frameCount = 0;
+let lastTime = performance.now();
+let fpsHistory = [];
+
+const MAX_COUNTS = {
+    grass: 500, berry: 400, insect: 300,
+    rabbit: 300, fox: 200, eagle: 100
+};
+
+const GRID_SIZE = 40;
+
+class Entity {
+    constructor(type, x, y) {
+        this.type = type;
+        this.x = x;
+        this.y = y;
+        this.vx = (Math.random() - 0.5) * 2;
+        this.vy = (Math.random() - 0.5) * 2;
+
+        const energyMap = { insect: 50, rabbit: 100, fox: 150, eagle: 180 };
+        this.energy = energyMap[type] || 0;
+        this.maxEnergy = this.energy;
+
+        this.age = 0;
+        const sizeMap = { grass: 9, berry: 10, insect: 11, rabbit: 14, fox: 18, eagle: 20 };
+        this.size = sizeMap[type];
+        this.wobble = Math.random() * Math.PI * 2;
+        this.alive = true;
+        this.reproCooldown = Math.random() * 100;
+        this.huntCooldown = 0;
+        this.gridKey = '';
+
+        const lifespanIds = { insect: 'insectLifespan', rabbit: 'rabbitLifespan', fox: 'foxLifespan', eagle: 'eagleLifespan' };
+        if (lifespanIds[type]) {
+            this.maxAge = parseInt(document.getElementById(lifespanIds[type]).value);
+        } else {
+            this.maxAge = Infinity;
+        }
+    }
+
+    updateGridKey() {
+        const col = Math.floor(this.x / GRID_SIZE);
+        const row = Math.floor(this.y / GRID_SIZE);
+        this.gridKey = col + ',' + row;
+    }
+
+    isElderly() {
+        const threshold = 0.7;
+        return this.age > this.maxAge * threshold;
+    }
+
+    isProducer() {
+        return this.type === 'grass' || this.type === 'berry';
+    }
+
+    draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+
+        if (!this.isProducer() && this.isElderly()) {
+            ctx.globalAlpha = 0.5;
+        }
+
+        const emojiMap = {
+            grass: '🌱', berry: '🍓', insect: '🐛',
+            rabbit: '🐇', fox: '🦊', eagle: '🦅'
+        };
+
+        ctx.font = this.size + 'px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(emojiMap[this.type], 0, 0);
+
+        ctx.restore();
+
+        const totalCount = entities.length;
+        if (!this.isProducer() && totalCount < 250) {
+            const barWidth = 16;
+            const ratio = Math.max(0, this.energy / this.maxEnergy);
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.fillRect(this.x - barWidth/2, this.y - this.size, barWidth, 2);
+            ctx.fillStyle = ratio > 0.5 ? '#4ade80' : ratio > 0.2 ? '#fbbf24' : '#ef4444';
+            ctx.fillRect(this.x - barWidth/2, this.y - this.size, barWidth * ratio, 2);
+
+            const ageRatio = Math.min(1, this.age / this.maxAge);
+            ctx.fillStyle = 'rgba(0,0,0,0.2)';
+            ctx.fillRect(this.x - barWidth/2, this.y - this.size + 4, barWidth, 2);
+            ctx.fillStyle = ageRatio > 0.7 ? '#a855f7' : '#94a3b8';
+            ctx.fillRect(this.x - barWidth/2, this.y - this.size + 4, barWidth * ageRatio, 2);
+        }
+    }
+
+    update(nearestThreats) {
+        if (this.isProducer()) {
+            this.wobble += 0.05;
+            this.x += Math.sin(this.wobble) * 0.3;
+            this.updateGridKey();
+            return;
+        }
+
+        // 위협으로부터 도망 (여러 포식자 고려)
+        if (nearestThreats && nearestThreats.length > 0) {
+            const escapeChance = this.type === 'rabbit'
+                ? parseInt(document.getElementById('escapeChance').value) / 100
+                : 0.3;
+
+            nearestThreats.forEach(threat => {
+                const dx = this.x - threat.x;
+                const dy = this.y - threat.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < 60 && Math.random() < escapeChance) {
+                    this.vx += (dx/dist) * 1.5;
+                    this.vy += (dy/dist) * 1.5;
+                }
+            });
+        }
+
+        this.vx += (Math.random() - 0.5) * 0.5;
+        this.vy += (Math.random() - 0.5) * 0.5;
+
+        const isOld = this.isElderly();
+        const baseSpeedMap = { insect: 1.5, rabbit: 1.8, fox: 2, eagle: 2.5 };
+        const speed = baseSpeedMap[this.type] * (isOld ? 0.6 : 1);
+        const mag = Math.sqrt(this.vx*this.vx + this.vy*this.vy);
+        if (mag > speed) {
+            this.vx = (this.vx/mag) * speed;
+            this.vy = (this.vy/mag) * speed;
+        }
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        if (this.x < 15) { this.x = 15; this.vx *= -1; }
+        if (this.x > W - 15) { this.x = W - 15; this.vx *= -1; }
+        if (this.y < 50) { this.y = 50; this.vy *= -1; }
+        if (this.y > H - 15) { this.y = H - 15; this.vy *= -1; }
+
+        const energyLossMap = { insect: 0.2, rabbit: 0.15, fox: 0.12, eagle: 0.1 };
+        let energyLoss = energyLossMap[this.type];
+
+        if (isOld) {
+            energyLoss *= 2;
+        }
+
+        this.energy -= energyLoss;
+        this.age++;
+        this.reproCooldown--;
+        if (this.huntCooldown > 0) this.huntCooldown--;
+
+        if (this.age >= this.maxAge) {
+            this.alive = false;
+        }
+
+        this.updateGridKey();
+    }
+}
+
+let entities = [];
+let spatialGrid = {};
+
+function spawnEntity(type, x, y) {
+    if (x === undefined) x = Math.random() * (W - 40) + 20;
+    if (y === undefined) y = Math.random() * (H - 100) + 50;
+    const e = new Entity(type, x, y);
+    e.updateGridKey();
+    entities.push(e);
+}
+
+function initSimulation() {
+    entities = [];
+    const counts = {
+        grass: Math.min(parseInt(document.getElementById('grass').value), MAX_COUNTS.grass),
+        berry: Math.min(parseInt(document.getElementById('berry').value), MAX_COUNTS.berry),
+        insect: Math.min(parseInt(document.getElementById('insect').value), MAX_COUNTS.insect),
+        rabbit: Math.min(parseInt(document.getElementById('primary').value), MAX_COUNTS.rabbit),
+        fox: Math.min(parseInt(document.getElementById('secondary').value), MAX_COUNTS.fox),
+        eagle: Math.min(parseInt(document.getElementById('tertiary').value), MAX_COUNTS.eagle)
+    };
+
+    Object.keys(counts).forEach(type => {
+        for (let i = 0; i < counts[type]; i++) spawnEntity(type);
+    });
+
+    frameCount = 0;
+    document.getElementById('statusMsg').textContent = '';
+    updateInfo();
+    render();
+}
+
+function distance(a, b) {
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    return Math.sqrt(dx*dx + dy*dy);
+}
+
+function buildSpatialGrid() {
+    spatialGrid = {};
+    entities.forEach(e => {
+        if (!spatialGrid[e.gridKey]) spatialGrid[e.gridKey] = [];
+        spatialGrid[e.gridKey].push(e);
+    });
+}
+
+function getNearbyEntities(entity, type, range = 1) {
+    const col = Math.floor(entity.x / GRID_SIZE);
+    const row = Math.floor(entity.y / GRID_SIZE);
+    const nearby = [];
+
+    for (let dc = -range; dc <= range; dc++) {
+        for (let dr = -range; dr <= range; dr++) {
+            const key = (col+dc) + ',' + (row+dr);
+            if (spatialGrid[key]) {
+                spatialGrid[key].forEach(e => {
+                    if (e.type === type && e.alive) nearby.push(e);
+                });
+            }
+        }
+    }
+    return nearby;
+}
+
+function simulate() {
+    const grassGrowth = parseInt(document.getElementById('grassGrowth').value);
+    const berryGrowth = parseInt(document.getElementById('berryGrowth').value);
+    const reproInsect = parseInt(document.getElementById('reproInsect').value);
+    const repro1 = parseInt(document.getElementById('repro1').value);
+    const repro2 = parseInt(document.getElementById('repro2').value);
+    const repro3 = parseInt(document.getElementById('repro3').value);
+    const foxHuntRabbit = parseInt(document.getElementById('foxHuntRabbit').value) / 100;
+    const foxHuntInsect = parseInt(document.getElementById('foxHuntInsect').value) / 100;
+    const eagleHuntFox = parseInt(document.getElementById('eagleHuntFox').value) / 100;
+    const eagleHuntRabbit = parseInt(document.getElementById('eagleHuntRabbit').value) / 100;
+    const eagleRange = parseInt(document.getElementById('eagleRange').value);
+
+    buildSpatialGrid();
+
+    const grass = entities.filter(e => e.type === 'grass' && e.alive);
+    const berry = entities.filter(e => e.type === 'berry' && e.alive);
+    const insects = entities.filter(e => e.type === 'insect' && e.alive);
+    const rabbits = entities.filter(e => e.type === 'rabbit' && e.alive);
+    const foxes = entities.filter(e => e.type === 'fox' && e.alive);
+    const eagles = entities.filter(e => e.type === 'eagle' && e.alive);
+
+    // 생산자 번식
+    if (frameCount % Math.max(1, 20 - grassGrowth*2) === 0 && grass.length < MAX_COUNTS.grass) {
+        if (Math.random() < 0.7) spawnEntity('grass');
+    }
+    if (frameCount % Math.max(1, 22 - berryGrowth*2) === 0 && berry.length < MAX_COUNTS.berry) {
+        if (Math.random() < 0.6) spawnEntity('berry');
+    }
+
+    // 곤충: 풀과 열매 둘 다 섭취 가능 (먹이그물 포인트 1)
+    insects.forEach(insect => {
+        const nearbyGrass = getNearbyEntities(insect, 'grass');
+        const nearbyBerry = getNearbyEntities(insect, 'berry');
+        const food = [...nearbyGrass, ...nearbyBerry];
+        for (let plant of food) {
+            if (plant.alive && distance(insect, plant) < 16) {
+                plant.alive = false;
+                insect.energy = Math.min(insect.maxEnergy, insect.energy + 25);
+                break;
+            }
+        }
+    });
+
+    // 토끼: 풀만 섭취
+    rabbits.forEach(rabbit => {
+        const nearbyGrass = getNearbyEntities(rabbit, 'grass');
+        for (let plant of nearbyGrass) {
+            if (plant.alive && distance(rabbit, plant) < 18) {
+                plant.alive = false;
+                rabbit.energy = Math.min(rabbit.maxEnergy, rabbit.energy + 40);
+                break;
+            }
+        }
+    });
+
+    // 여우: 토끼 또는 곤충 사냥 (먹이그물 포인트 2 - 선택적 포식)
+    foxes.forEach(fox => {
+        if (fox.huntCooldown > 0) return;
+
+        const nearbyRabbits = getNearbyEntities(fox, 'rabbit');
+        const nearbyInsects = getNearbyEntities(fox, 'insect');
+
+        let hunted = false;
+        for (let rabbit of nearbyRabbits) {
+            if (rabbit.alive && distance(fox, rabbit) < 25) {
+                if (Math.random() < foxHuntRabbit) {
+                    rabbit.alive = false;
+                    fox.energy = Math.min(fox.maxEnergy, fox.energy + 60);
+                    fox.huntCooldown = 60;
+                    hunted = true;
+                    break;
+                }
+            }
+        }
+        if (!hunted) {
+            for (let insect of nearbyInsects) {
+                if (insect.alive && distance(fox, insect) < 20) {
+                    if (Math.random() < foxHuntInsect) {
+                        insect.alive = false;
+                        fox.energy = Math.min(fox.maxEnergy, fox.energy + 20);
+                        fox.huntCooldown = 30;
+                        break;
+                    }
+                }
+            }
+        }
+    });
+
+    // 매: 여우 또는 토끼 사냥 (먹이그물 핵심 포인트 - 매는 2단계 모두 사냥!)
+    eagles.forEach(eagle => {
+        if (eagle.huntCooldown > 0) return;
+
+        const nearbyFoxes = getNearbyEntities(eagle, 'fox', 2);
+        const nearbyRabbits = getNearbyEntities(eagle, 'rabbit', 2);
+
+        let hunted = false;
+        // 매는 여우를 우선적으로 노림 (에너지가 더 높으므로)
+        for (let fox of nearbyFoxes) {
+            if (fox.alive && distance(eagle, fox) < eagleRange) {
+                if (Math.random() < eagleHuntFox) {
+                    fox.alive = false;
+                    eagle.energy = Math.min(eagle.maxEnergy, eagle.energy + 80);
+                    eagle.huntCooldown = 80;
+                    hunted = true;
+                    break;
+                }
+            }
+        }
+        if (!hunted) {
+            for (let rabbit of nearbyRabbits) {
+                if (rabbit.alive && distance(eagle, rabbit) < eagleRange) {
+                    if (Math.random() < eagleHuntRabbit) {
+                        rabbit.alive = false;
+                        eagle.energy = Math.min(eagle.maxEnergy, eagle.energy + 50);
+                        eagle.huntCooldown = 50;
+                        break;
+                    }
+                }
+            }
+        }
+    });
+
+    // 번식 로직
+    insects.forEach(insect => {
+        if (insect.alive && insect.energy > 35 && insect.reproCooldown <= 0 &&
+            !insect.isElderly() && insects.filter(i=>i.alive).length < MAX_COUNTS.insect) {
+            if (Math.random() < reproInsect * 0.005) {
+                insect.energy -= 15;
+                insect.reproCooldown = 100;
+                spawnEntity('insect', insect.x + (Math.random()-0.5)*25, insect.y + (Math.random()-0.5)*25);
+            }
+        }
+    });
+
+    rabbits.forEach(rabbit => {
+        if (rabbit.alive && rabbit.energy > 70 && rabbit.reproCooldown <= 0 &&
+            !rabbit.isElderly() && rabbits.filter(r=>r.alive).length < MAX_COUNTS.rabbit) {
+            if (Math.random() < repro1 * 0.004) {
+                rabbit.energy -= 30;
+                rabbit.reproCooldown = 150;
+                spawnEntity('rabbit', rabbit.x + (Math.random()-0.5)*30, rabbit.y + (Math.random()-0.5)*30);
+            }
+        }
+    });
+
+    foxes.forEach(fox => {
+        if (fox.alive && fox.energy > 110 && fox.reproCooldown <= 0 &&
+            !fox.isElderly() && foxes.filter(f=>f.alive).length < MAX_COUNTS.fox) {
+            if (Math.random() < repro2 * 0.0025) {
+                fox.energy -= 60;
+                fox.reproCooldown = 250;
+                spawnEntity('fox', fox.x + (Math.random()-0.5)*30, fox.y + (Math.random()-0.5)*30);
+            }
+        }
+    });
+
+    eagles.forEach(eagle => {
+        if (eagle.alive && eagle.energy > 140 && eagle.reproCooldown <= 0 &&
+            !eagle.isElderly() && eagles.filter(e=>e.alive).length < MAX_COUNTS.eagle) {
+            if (Math.random() < repro3 * 0.0015) {
+                eagle.energy -= 80;
+                eagle.reproCooldown = 350;
+                spawnEntity('eagle', eagle.x + (Math.random()-0.5)*35, eagle.y + (Math.random()-0.5)*35);
+            }
+        }
+    });
+
+    entities.forEach(e => {
+        if (!e.isProducer() && e.energy <= 0) {
+            e.alive = false;
+        }
+    });
+
+    entities = entities.filter(e => e.alive);
+    buildSpatialGrid();
+
+    // 각 개체별 위협 탐지 후 업데이트
+    entities.forEach(e => {
+        let threats = [];
+        if (e.type === 'rabbit') {
+            threats = [...getNearbyEntities(e, 'fox'), ...getNearbyEntities(e, 'eagle', 2)];
+        } else if (e.type === 'fox') {
+            threats = getNearbyEntities(e, 'eagle', 2);
+        } else if (e.type === 'insect') {
+            threats = getNearbyEntities(e, 'fox');
+        }
+        e.update(threats);
+    });
+
+    frameCount++;
+}
+
+function render() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = '30px serif';
+    ctx.fillText('☀️', W - 60, 40);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.beginPath();
+    ctx.moveTo(0, 50);
+    ctx.lineTo(W, 50);
+    ctx.stroke();
+
+    const order = { grass: 0, berry: 0, insect: 1, rabbit: 1, fox: 2, eagle: 3 };
+    const sorted = [...entities].sort((a,b) => order[a.type] - order[b.type]);
+
+    sorted.forEach(e => e.draw());
+
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.font = '12px sans-serif';
+    ctx.fillText(`전체 개체수: ${entities.length}`, 10, H - 10);
+}
+
+function updateInfo() {
+    const counts = {};
+    ['grass','berry','insect','rabbit','fox','eagle'].forEach(type => {
+        counts[type] = entities.filter(e => e.type === type).length;
+    });
+
+    document.getElementById('curGrass').textContent = counts.grass;
+    document.getElementById('curBerry').textContent = counts.berry;
+    document.getElementById('curInsect').textContent = counts.insect;
+    document.getElementById('curPrimary').textContent = counts.rabbit;
+    document.getElementById('curSecondary').textContent = counts.fox;
+    document.getElementById('curTertiary').textContent = counts.eagle;
+
+    const statusEl = document.getElementById('statusMsg');
+    const consumers = counts.insect + counts.rabbit + counts.fox + counts.eagle;
+
+    if (consumers === 0) {
+        statusEl.textContent = '⚠️ 모든 동물이 멸종했습니다!';
+    } else if (counts.eagle === 0 && counts.fox === 0) {
+        statusEl.textContent = '⚠️ 포식자가 모두 사라졌습니다!';
+    } else if (counts.rabbit === 0 && counts.insect === 0) {
+        statusEl.textContent = '⚠️ 1차 소비자가 모두 사라졌습니다!';
+    } else if (entities.length > 500) {
+        statusEl.textContent = '🌍 생태계가 번성하고 있습니다!';
+    } else {
+        statusEl.textContent = '';
+    }
+}
+
+function updateFPS() {
+    const now = performance.now();
+    const delta = now - lastTime;
+    lastTime = now;
+    const fps = Math.round(1000 / delta);
+    fpsHistory.push(fps);
+    if (fpsHistory.length > 30) fpsHistory.shift();
+    const avgFps = Math.round(fpsHistory.reduce((a,b) => a+b, 0) / fpsHistory.length);
+    document.getElementById('fpsCounter').textContent = 'FPS: ' + avgFps;
+}
+
+function animate() {
+    if (!isRunning) return;
+    const speed = parseInt(document.getElementById('speed').value);
+    for (let i = 0; i < speed; i++) simulate();
+    updateInfo();
+    render();
+    updateFPS();
+    animationId = requestAnimationFrame(animate);
+}
+
+// 슬라이더 이벤트 바인딩
+const sliderBindings = [
+    ['grassGrowth','grassGrowthVal',''], ['berryGrowth','berryGrowthVal',''],
+    ['reproInsect','reproInsectVal',''], ['repro1','repro1Val',''],
+    ['repro2','repro2Val',''], ['repro3','repro3Val',''],
+    ['escapeChance','escapeVal','%'], ['foxHuntRabbit','foxHuntRabbitVal','%'],
+    ['foxHuntInsect','foxHuntInsectVal','%'], ['eagleHuntFox','eagleHuntFoxVal','%'],
+    ['eagleHuntRabbit','eagleHuntRabbitVal','%'], ['eagleRange','eagleRangeVal',''],
+    ['insectLifespan','insectLifespanVal',''], ['rabbitLifespan','rabbitLifespanVal',''],
+    ['foxLifespan','foxLifespanVal',''], ['eagleLifespan','eagleLifespanVal',''],
+    ['speed','speedVal','']
+];
+
+sliderBindings.forEach(([id, valId, suffix]) => {
+    document.getElementById(id).addEventListener('input', e => {
+        document.getElementById(valId).textContent = e.target.value + suffix;
+    });
+});
+
+document.getElementById('startBtn').addEventListener('click', () => {
+    if (!isRunning) {
+        isRunning = true;
+        document.getElementById('startBtn').textContent = '⏸ 일시정지';
+        animate();
+    } else {
+        isRunning = false;
+        document.getElementById('startBtn').textContent = '▶ 시작';
+        cancelAnimationFrame(animationId);
+    }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+    isRunning = false;
+    cancelAnimationFrame(animationId);
+    document.getElementById('startBtn').textContent = '▶ 시작';
+    initSimulation();
+});
+
+canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (y > 50) {
+        spawnEntity(Math.random() < 0.5 ? 'grass' : 'berry', x, y);
+        render();
+    }
+});
+
+function applyPreset(type) {
+    if (type === 'stable') {
+        document.getElementById('foxHuntRabbit').value = 25;
+        document.getElementById('foxHuntInsect').value = 40;
+        document.getElementById('eagleHuntFox').value = 20;
+        document.getElementById('eagleHuntRabbit').value = 35;
+        document.getElementById('repro2').value = 3;
+        document.getElementById('repro3').value = 2;
+    } else if (type === 'eagleDominant') {
+        document.getElementById('eagleHuntFox').value = 50;
+        document.getElementById('eagleHuntRabbit').value = 60;
+        document.getElementById('eagleRange').value = 65;
+        document.getElementById('repro3').value = 4;
+        document.getElementById('foxHuntRabbit').value = 15;
+    } else if (type === 'competition') {
+        document.getElementById('foxHuntRabbit').value = 50;
+        document.getElementById('eagleHuntRabbit').value = 50;
+        document.getElementById('eagleHuntFox').value = 10;
+        document.getElementById('repro2').value = 5;
+        document.getElementById('repro3').value = 3;
+    }
+
+    sliderBindings.forEach(([id, valId, suffix]) => {
+        document.getElementById(valId).textContent = document.getElementById(id).value + suffix;
+    });
+}
+
+initSimulation();
+</script>
+
+</body>
+</html>
